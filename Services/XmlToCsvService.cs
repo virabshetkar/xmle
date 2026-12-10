@@ -1,3 +1,8 @@
+using System.Globalization;
+
+using CsvHelper;
+using CsvHelper.Configuration;
+
 using xmle.Models;
 using xmle.Utils;
 
@@ -20,21 +25,33 @@ public class XmlToCsvService : IXmlToCsvService
 
     public void CovertXmlToCsv(XmlToCsvRequest input)
     {
-        var (xmlFilePath, csvFilePath, rootPath, rowPath, columnPaths, titles) = input;
-        var xmlPath = FileUtil.GetFullPath(xmlFilePath);
+        var (xmlFilePath, csvFilePath, rootPath, rowPath, map) = input;
+
         var csvPath = FileUtil.GetFullPath2(csvFilePath);
 
-        var data = xmlService.GetDataFromXml(new ViewXmlAsJsonRequest(xmlFilePath, rootPath, rowPath, columnPaths, titles));
+        var data = xmlService.GetDataFromXml(new ViewXmlAsJsonRequest(xmlFilePath, rootPath, rowPath, map));
 
-        if (titles is null) throw new Exception("titles aren't given");
-
-        using var writer = new StreamWriter(csvPath);
-
-        writer.WriteLine(string.Join(',', titles));
-
-        foreach (var d in data)
+        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
         {
-            writer.WriteLine(string.Join(',', d.Values));
+            NewLine = Environment.NewLine,
+        };
+
+        using var stream = new StreamWriter(csvPath);
+        using var writer = new CsvWriter(stream, config);
+
+        foreach (var key in map.Keys)
+        {
+            writer.WriteField(key);
+        }
+        writer.NextRecord();
+
+        foreach (var row in data)
+        {
+            foreach (var key in map.Keys)
+            {
+                writer.WriteField(row.TryGetValue(key, out var value) ? value : "");
+            }
+            writer.NextRecord();
         }
     }
 }

@@ -11,7 +11,6 @@ public interface IXmlService
 {
     public IList<IDictionary<string, string>> GetDataFromXml(ViewXmlAsJsonRequest input);
     public string ViewXmlAsJson(ViewXmlAsJsonRequest input);
-    public bool UpdateXml(UpdateXmlRequest input);
 }
 
 public class XmlService : IXmlService
@@ -19,37 +18,6 @@ public class XmlService : IXmlService
     public XmlService()
     {
 
-    }
-
-    public bool UpdateXml(UpdateXmlRequest input)
-    {
-        var (xmlFilePath, xPath, value) = input;
-        var xml = GetXmlDocument(xmlFilePath);
-
-        var nodes = xml.SelectNodes(xPath);
-
-        if (nodes is null || nodes.Count == 0) throw new Exception($"Could not find element at path: \"{xPath}\"");
-
-        if (nodes.Count > 1) throw new Exception($"Found multiple values at path: \"{xPath}\"");
-
-        var node = nodes[0];
-
-        if (node is XmlElement)
-        {
-            ValidateXmlElement(node);
-            ((XmlElement)node).InnerText = value;
-        }
-        else if (node is XmlAttribute)
-        {
-            ((XmlAttribute)node).Value = value;
-        }
-        else
-        {
-            throw new Exception("Could not update the XML Node");
-        }
-
-        xml.Save(FileUtil.GetFullPath(xmlFilePath));
-        return true;
     }
 
     private static void ValidateXmlElement(XmlNode? node)
@@ -71,18 +39,13 @@ public class XmlService : IXmlService
 
     public IList<IDictionary<string, string>> GetDataFromXml(ViewXmlAsJsonRequest input)
     {
-        var (xmlFilePath, rootPath, rowPath, columnPaths, titles) = input;
+        var (xmlFilePath, rootPath, rowPath, map) = input;
 
-        var xml = GetXmlDocument(xmlFilePath);
-        var rootNode = xml.SelectNodes(rootPath);
-        if (rootNode is null || rootNode.Count == 0) throw new Exception($"Could not find root node with XPath: \"{rootPath}\"");
-        if (rootNode.Count != 1) throw new Exception("Multiple Root Nodes found");
+        var xml = XmlUtils.LoadXml(xmlFilePath);
 
-        if (titles is not null && titles.Length > 0 && titles.Length != columnPaths.Length) throw new Exception("Titles and columns don't match");
+        XmlNode rn = XmlUtils.SelectSingleNode(xml, rootPath);
 
-        XmlNode rn = rootNode[0]!;
-
-        var rows = rn.SelectNodes(rowPath);
+        var rows = XmlUtils.SelectChildNodes(rn, input.rowPath);
         if (rows is null) return new List<IDictionary<string, string>>();
 
         IList<IDictionary<string, string>> res = new List<IDictionary<string, string>>();
@@ -93,16 +56,15 @@ public class XmlService : IXmlService
             {
                 var dict = new Dictionary<string, string>();
 
-                for (int i = 0; i < columnPaths.Length; i++)
+                foreach (var (title, colPath) in map)
                 {
-                    var colPath = columnPaths[i];
                     var field = ((XmlElement)row).SelectSingleNode(colPath);
                     if (field is not null && field.HasChildNodes && (field.FirstChild is XmlCDataSection || field.FirstChild is XmlText))
                     {
-                        dict[titles is null || titles.Length == 0 ? colPath : titles[i]] = field.FirstChild.InnerText;
+                        dict[title] = field.FirstChild.InnerText;
                         continue;
                     }
-                    dict[titles is null || titles.Length == 0 ? colPath : titles[i]] = field?.InnerText ?? "";
+                    dict[title] = field?.InnerText ?? "";
                 }
 
                 res.Add(dict);
@@ -110,22 +72,5 @@ public class XmlService : IXmlService
             else throw new ArgumentException("Row is not an XmlElement");
         }
         return res;
-    }
-
-    private XmlDocument GetXmlDocument(string xmlFilePath)
-    {
-        var filePath = FileUtil.GetFullPath(xmlFilePath);
-
-        var xrs = new XmlReaderSettings()
-        {
-            IgnoreWhitespace = true,
-        };
-
-        var reader = XmlReader.Create(filePath, xrs);
-
-        var doc = new XmlDocument();
-
-        doc.Load(reader);
-        return doc;
     }
 }

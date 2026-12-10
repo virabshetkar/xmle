@@ -6,8 +6,8 @@ public class XmleConfiguration
 {
     public string? RootPath { get; set; }
     public string? RowPath { get; set; }
-    public string[]? ColumnPaths { get; set; }
-    public string[]? Titles { get; set; }
+    public string? KeyTitle { get; set; }
+    public Dictionary<string, string> Map { get; set; } = new();
 }
 
 public interface IConfigService
