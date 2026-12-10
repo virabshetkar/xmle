@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Text.Json;
 
 using xmle.Models;
 using xmle.Services;
@@ -12,8 +13,7 @@ public class ViewXmlAsJsonCommand : Command
 
     private Option<string> rootPathOption;
     private Option<string> rowPathOption;
-    private Option<string[]> columnPathsOption;
-    private Option<string[]> titlesOption;
+    private Option<Dictionary<string, string>> mapOption;
 
     public ViewXmlAsJsonCommand(IConfigService config, TextWriter writer, IXmlService xmlService) : base("view-xml", "View Xml as Json")
     {
@@ -32,22 +32,38 @@ public class ViewXmlAsJsonCommand : Command
             DefaultValueFactory = res => config.GetConfig()?.RowPath ?? ""
         };
 
-        columnPathsOption = new("column-paths", "-c", "--col")
+        mapOption = new("map", "-m", "--map")
         {
             Required = true,
-            DefaultValueFactory = res => config.GetConfig()?.ColumnPaths ?? []
-        };
+            DefaultValueFactory = res => config.GetConfig()?.Map ?? new Dictionary<string, string>(),
+            CustomParser = result =>
+            {
+                if (result.Tokens.Count < 1)
+                {
+                    result.AddError("--map requires atleast an argument");
+                    return null;
+                }
+                var res = new Dictionary<string, string>();
 
-        titlesOption = new("titles", "-t", "--title")
-        {
-            DefaultValueFactory = res => config.GetConfig()?.Titles ?? []
+                foreach (var r in result.Tokens)
+                {
+                    var arg = r.Value.Split(":");
+                    if (arg.Count() != 2)
+                    {
+                        result.AddError("Map requires key:value");
+                        return null;
+                    }
+                    res.Add(arg[0], arg[1]);
+                }
+
+                return res;
+            }
         };
 
         Add(xmlPathArgument);
         Add(rootPathOption);
         Add(rowPathOption);
-        Add(columnPathsOption);
-        Add(titlesOption);
+        Add(mapOption);
 
         SetAction(ActionHandler);
     }
@@ -64,8 +80,8 @@ public class ViewXmlAsJsonCommand : Command
         string xmlPath = result.GetRequiredValue(xmlPathArgument);
         string rootPath = result.GetRequiredValue(rootPathOption);
         string rowPath = result.GetRequiredValue(rowPathOption);
-        string[] columnPaths = result.GetRequiredValue(columnPathsOption);
-        string[]? titles = result.GetValue(titlesOption);
-        return new ViewXmlAsJsonRequest(xmlPath, rootPath, rowPath, columnPaths, titles);
+        Dictionary<string, string> map = result.GetRequiredValue(mapOption);
+
+        return new ViewXmlAsJsonRequest(xmlPath, rootPath, rowPath, map);
     }
 }

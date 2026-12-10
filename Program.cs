@@ -30,7 +30,7 @@ public class Program
         catch (Exception ex)
         {
             Console.Error.WriteLine(ex.Message);
-            return ex.HResult;
+            return 1;
         }
     }
 
@@ -40,6 +40,7 @@ public class Program
         services.AddSingleton<IXmlToCsvService, XmlToCsvService>();
         services.AddSingleton<ICsvService, CsvService>();
         services.AddSingleton<IConfigService, ConfigService>();
+        services.AddSingleton<IUpdateXmlFromCsvService, UpdateXmlFromCsvService>();
 
         services.AddSingleton<TextWriter>(Console.Out);
 
